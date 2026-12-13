@@ -10,46 +10,42 @@ export const connectDatabase = async () => {
     return database;
   }
 
+  if (connectionPromise) {
+    return connectionPromise;
+  }
+
   if (!env.MONGODB_URI) {
-    if (env.NODE_ENV === "production") {
-      throw new Error("MONGODB_URI is required in production.");
-    }
-
-    console.warn(
-      "MongoDB URI is not configured. Database connection skipped."
-    );
-
-    return null;
+    throw new Error("MONGODB_URI is not configured.");
   }
 
-  if (!connectionPromise) {
-    client = new MongoClient(env.MONGODB_URI);
+  client = new MongoClient(env.MONGODB_URI, {
+    serverSelectionTimeoutMS: 10000,
+  });
 
-    connectionPromise = client
-      .connect()
-      .then(async (connectedClient) => {
-        const db = connectedClient.db(env.MONGODB_DB_NAME);
+  connectionPromise = client
+    .connect()
+    .then(async (connectedClient) => {
+      const db = connectedClient.db(env.MONGODB_DB_NAME);
 
-        await db.command({ ping: 1 });
+      await db.command({ ping: 1 });
 
-        database = db;
+      database = db;
 
-        console.log(
-          `MongoDB connected: ${env.MONGODB_DB_NAME}`
-        );
+      console.log(
+        `MongoDB connected: ${env.MONGODB_DB_NAME}`
+      );
 
-        return database;
-      })
-      .catch(async (error) => {
-        await client?.close().catch(() => {});
+      return database;
+    })
+    .catch(async (error) => {
+      await client?.close().catch(() => {});
 
-        client = null;
-        database = null;
-        connectionPromise = null;
+      client = null;
+      database = null;
+      connectionPromise = null;
 
-        throw error;
-      });
-  }
+      throw error;
+    });
 
   return connectionPromise;
 };
